@@ -124,22 +124,31 @@ If you changed the port or Certbot reported a different certificate path, update
 
 ## Later updates
 
-```bash
-cd "$HOME/saeed-portfolio"
-git pull --ff-only
-docker compose up -d --build --wait
-docker compose ps
+On Windows, run from the project directory after committing the changes you want to deploy:
+
+```powershell
+$Archive = Join-Path $env:TEMP 'saeed-portfolio-code.tar.gz'
+git archive --format=tar.gz --output="$Archive" HEAD
+if ($LASTEXITCODE -eq 0) {
+    scp "$Archive" azureuser@68.210.151.94:saeed-portfolio-code.tar.gz
+}
 ```
 
-Keep `.env`, the Compose project name, and both volumes. Run the import only for an empty first deployment. Do not run `docker compose down -v` or remove the volumes if you want to retain the data. Use `docker compose logs --tail=100 backend` for backend errors, and monitor the public HTTPS health endpoint.
+On the VPS, unpack the new code into a fresh release directory and reuse the original environment file and Compose project:
 
+```bash
+(
+  set -e
+  base="$HOME/saeed-portfolio"
+  test -s "$base/.env"
+  mkdir -p "$base/.releases"
+  release=$(mktemp -d "$base/.releases/manual-XXXXXXXX")
+  tar -xzf "$HOME/saeed-portfolio-code.tar.gz" -C "$release"
+  docker compose -p saeed-portfolio --env-file "$base/.env" -f "$release/compose.yaml" up -d --build --wait --wait-timeout 180
+  curl -fsS https://saeed-elsabagh-1.duckdns.org/api/health
+)
+```
 
-## Enable GitHub Actions deployment after the first publish
+Keep `.env`, the Compose project name, and both volumes. Run the import only for an empty first deployment. Do not run `docker compose down -v` or remove the volumes if you want to retain the data. Use `docker compose -p saeed-portfolio logs --tail=100 backend` from the active release with its Compose settings for backend errors.
 
-CI builds the frontend and runs the Spring Boot tests on every push and pull request. CD uses the latest successful `main` push. It rebuilds this Compose project only and keeps the existing environment file and volumes. The deployment uses SSH and checks the public HTTPS health endpoint.
-
-1. Complete the manual database and uploads import above, then verify the public HTTPS site. On the VPS as the deployment user run `touch "$HOME/saeed-portfolio/.deployment-ready"`.
-2. In GitHub, create an environment named `production`. Add environment secrets `DEPLOY_SSH_KEY` with the dedicated deploy user's SSH private key and `DEPLOY_KNOWN_HOSTS` with the verified SSH host key line. Install the matching public key in the deploy user's `authorized_keys` on the VPS.
-3. In repository Actions variables, set `DEPLOY_HOST` to `saeed-elsabagh-1.duckdns.org`, `DEPLOY_USER` to the deploy user's name, and `DEPLOY_PORT` only if SSH uses a port other than 22. Set `DEPLOY_ENABLED` to `true` after the import and verification. The deploy user needs access to the project directory and Docker.
-4. Trigger a new push to `main` or rerun CI for the latest push. Confirm both workflow results in Actions. The deployed release is under `$HOME/saeed-portfolio/.releases`. Keep the existing host proxy in place.
-
+GitHub Actions runs CI to check the code. Deploy updates manually using the commands above.
