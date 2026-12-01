@@ -1,0 +1,68 @@
+name: saeed-portfolio
+
+services:
+  frontend:
+    build: ./front_end
+    depends_on:
+      backend:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:${PORTFOLIO_WEB_PORT:-9085}:80"
+    restart: unless-stopped
+    networks:
+      - web
+
+  backend:
+    build: ./back_end
+    depends_on:
+      database:
+        condition: service_healthy
+    environment:
+      SPRING_PROFILES_ACTIVE: prod
+      SERVER_ADDRESS: 0.0.0.0
+      PORTFOLIO_DB_URL: jdbc:mysql://database:3306/saeed_portfolio
+      DB_USERNAME: portfolio
+      DB_PASSWORD: "${PORTFOLIO_DB_PASSWORD:?Set PORTFOLIO_DB_PASSWORD in .env}"
+    volumes:
+      - uploads:/var/lib/portfolio/uploads
+    healthcheck:
+      test: ["CMD", "curl", "--fail", "--silent", "--max-time", "3", "http://127.0.0.1:8080/api/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+    restart: unless-stopped
+    networks:
+      - web
+      - data
+
+  database:
+    image: mysql:8.4
+    environment:
+      MYSQL_DATABASE: saeed_portfolio
+      MYSQL_USER: portfolio
+      MYSQL_PASSWORD: "${PORTFOLIO_DB_PASSWORD:?Set PORTFOLIO_DB_PASSWORD in .env}"
+      MYSQL_ROOT_PASSWORD: "${PORTFOLIO_DB_ROOT_PASSWORD:?Set PORTFOLIO_DB_ROOT_PASSWORD in .env}"
+    volumes:
+      - mysql:/var/lib/mysql
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - 'MYSQL_PWD="$$MYSQL_PASSWORD" mysql --protocol=tcp -h 127.0.0.1 -u "$$MYSQL_USER" "$$MYSQL_DATABASE" -e "SELECT 1" >/dev/null'
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 30s
+    restart: unless-stopped
+    networks:
+      - data
+
+networks:
+  web:
+  data:
+    internal: true
+
+volumes:
+  mysql:
+  uploads:
+

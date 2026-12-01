@@ -1,0 +1,24 @@
+[Unit]
+Description=Portfolio Spring Boot API
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=exec
+User=portfolio
+Group=portfolio
+WorkingDirectory=/var/lib/portfolio
+EnvironmentFile=/etc/portfolio/portfolio.env
+ExecStart=/usr/bin/java -jar /opt/portfolio/current/back_end/portfolio-api.jar --spring.profiles.active=prod
+Restart=on-failure
+RestartSec=5s
+TimeoutStopSec=30s
+UMask=0027
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/portfolio/uploads
+
+[Install]
+WantedBy=multi-user.target

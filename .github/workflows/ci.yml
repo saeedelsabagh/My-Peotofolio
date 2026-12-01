@@ -1,0 +1,82 @@
+name: Portfolio CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  frontend:
+    name: Frontend build
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: front_end
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: front_end/package-lock.json
+      - run: npm ci
+      - run: npm run build
+
+  backend:
+    name: Backend tests
+    runs-on: ubuntu-latest
+    services:
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_ROOT_PASSWORD: ci-root-password
+          MYSQL_DATABASE: portfolio_test
+          MYSQL_USER: portfolio_ci
+          MYSQL_PASSWORD: ci-test-password
+        ports:
+          - 3306/tcp
+        options: >-
+          --health-cmd="mysqladmin ping --host=127.0.0.1 --silent"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=20
+    env:
+      DB_USERNAME: portfolio_ci
+      DB_PASSWORD: ci-test-password
+    defaults:
+      run:
+        working-directory: back_end
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+          cache-dependency-path: back_end/pom.xml
+      - run: sh ./mvnw --batch-mode --no-transfer-progress verify
+        env:
+          PORTFOLIO_DB_URL: jdbc:mysql://127.0.0.1:${{ job.services.mysql.ports[3306] }}/portfolio_test
+
+  containers:
+    name: Docker Compose smoke test
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      PORTFOLIO_DB_PASSWORD: ci-app-password
+      PORTFOLIO_DB_ROOT_PASSWORD: ci-root-password
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - run: docker compose config --quiet
+      - run: docker compose up -d --build --wait --wait-timeout 180
+      - run: curl --fail --silent --show-error http://127.0.0.1:9085/api/health
+      - if: failure()
+        run: docker compose logs --no-color --tail=100
