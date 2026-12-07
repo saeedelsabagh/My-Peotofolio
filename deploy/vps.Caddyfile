@@ -1,0 +1,14 @@
+saeed-elsabagh-1.duckdns.org {
+	request_body {
+		max_size 6MiB
+	}
+
+	@backend path /api /api/* /uploads /uploads/*
+	handle @backend {
+		reverse_proxy portfolio-backend:8080
+	}
+
+	handle {
+		reverse_proxy portfolio-frontend:80
+	}
+}

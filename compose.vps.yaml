@@ -1,0 +1,15 @@
+services:
+  frontend:
+    ports: !reset []
+    networks:
+      edge:
+        aliases: [portfolio-frontend]
+  backend:
+    networks:
+      edge:
+        aliases: [portfolio-backend]
+
+networks:
+  edge:
+    external: true
+    name: portfolio-edge

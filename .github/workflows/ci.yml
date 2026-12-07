@@ -57,7 +57,7 @@ jobs:
       - uses: actions/setup-java@v6
         with:
           distribution: temurin
-          java-version: '21'
+          java-version: '17'
           cache: maven
           cache-dependency-path: back_end/pom.xml
       - run: sh ./mvnw --batch-mode --no-transfer-progress verify
