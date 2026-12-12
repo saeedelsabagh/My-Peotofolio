@@ -61,7 +61,7 @@ public class ProjectImageController {
         return imageResponse(file, CacheControl.noCache());
     }
 
-    private static ResponseEntity<Resource> imageResponse(Path file, CacheControl cache) {
+    static ResponseEntity<Resource> imageResponse(Path file, CacheControl cache) {
         String fileName = file.getFileName().toString();
         MediaType type = fileName.endsWith(".png") ? MediaType.IMAGE_PNG
                 : fileName.endsWith(".jpg") ? MediaType.IMAGE_JPEG : MediaType.valueOf("image/webp");

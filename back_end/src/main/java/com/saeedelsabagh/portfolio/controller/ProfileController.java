@@ -7,8 +7,10 @@ import com.saeedelsabagh.portfolio.service.ProfileImageService;
 import com.saeedelsabagh.portfolio.service.ProfileService;
 import jakarta.validation.Valid;
 import java.io.IOException;
+import java.time.Duration;
 import lombok.RequiredArgsConstructor;
 import org.springframework.core.io.Resource;
+import org.springframework.http.CacheControl;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -49,7 +51,8 @@ public class ProfileController {
 
     @GetMapping("/uploads/profile/{fileName}")
     public ResponseEntity<Resource> imageFile(@PathVariable String fileName) {
-        return ProjectImageController.imageResponse(images.getImageFile(fileName));
+        return ProjectImageController.imageResponse(images.getImageFile(fileName),
+                CacheControl.maxAge(Duration.ofMinutes(3)).cachePublic());
     }
 
     private static ProfileResponse response(Profile profile) {
